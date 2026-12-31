@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcriptor Cono Sur &amp; Andino — AR / BO / PE / PY</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>Transcriptor Cono Sur &amp; Andino</h1>
+        <p class="subtitle">Transcripción local en CPU + locutores + dialectos y lunfardo de AR · BO · PE · PY</p>
+      </div>
+    </div>
+    <div class="badge-strip">
+      <span id="hw-pill" class="pill" title="Detectando hardware...">Detectando hardware...</span>
+      <span id="version-pill" class="pill accent">v1.1.0</span>
+      <button id="open-update-btn" type="button" class="btn-ghost btn-update">Buscar actualizaciones</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Panel izquierdo: carga y configuración -->
+    <section class="card config-panel">
+      <form id="transcribe-form">
+        <div class="section-title">1. Audio de WhatsApp o conversación</div>
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <input id="audio-file" type="file" accept="audio/*,video/*,.ogg,.opus,.m4a,.mp3,.wav,.mp4,.webm,.aac,.amr" hidden />
+          <div class="dropzone-icon">🎙️</div>
+          <div id="dropzone-label" class="dropzone-text">
+            <strong>Arrastra tu audio aquí</strong> o haz clic para seleccionarlo
+          </div>
+          <div class="dropzone-hint">Soporta .ogg / .opus (WhatsApp), .m4a, .mp3, .wav, .mp4</div>
+        </div>
+
+        <div class="section-title">2. Países / dialectos en el audio</div>
+        <div id="dialect-grid" class="dialect-grid">
+          <label class="dialect-chip active">
+            <input type="checkbox" name="dialect" value="AR" checked />
+            <span class="code">AR</span>
+            <span>Argentina</span>
+          </label>
+          <label class="dialect-chip active">
+            <input type="checkbox" name="dialect" value="BO" checked />
+            <span class="code">BO</span>
+            <span>Bolivia</span>
+          </label>
+          <label class="dialect-chip active">
+            <input type="checkbox" name="dialect" value="PE" checked />
+            <span class="code">PE</span>
+            <span>Perú</span>
+          </label>
+          <label class="dialect-chip active">
+            <input type="checkbox" name="dialect" value="PY" checked />
+            <span class="code">PY</span>
+            <span>Paraguay</span>
+          </label>
+        </div>
+
+        <div class="section-title">3. Modelo local y locutores</div>
+        <div class="field">
+          <div class="label-row">
+            <label for="model-select">Modelo Whisper (auto-ajustado a tu PC)</label>
+            <button id="apply-hw-btn" type="button" class="link-btn hidden">Usar recomendado</button>
+          </div>
+          <select id="model-select">
+            <option value="latam-turbo">LatAm Turbo int8 (Recomendado AR/BO/PE/PY)</option>
+            <option value="large-v3-turbo">Whisper large-v3-turbo (General rápido)</option>
+            <option value="medium">Whisper medium (Equilibrado CPU)</option>
+            <option value="small">Whisper small (Rápido / pruebas)</option>
+            <option value="large-v3">Whisper large-v3 (Máxima precisión, lento)</option>
+            <option value="custom">Modelo Custom en Hugging Face (CTranslate2)...</option>
+          </select>
+          <div id="hw-model-warning" class="inline-warn hidden"></div>
+        </div>
+
+        <div id="custom-repo-field" class="field hidden">
+          <label for="custom-repo">Repo Hugging Face (formato CTranslate2)</label>
+          <input id="custom-repo" type="text" placeholder="ej. nekusu/faster-whisper-large-v3-turbo-latam-int8-ct2" />
+        </div>
+
+        <div class="checks-stack">
+          <label class="check-row">
+            <input id="enhance-whatsapp" type="checkbox" checked />
+            <span>
+              <strong>Limpieza y nivelación WhatsApp</strong>
+              <small>Reduce ruido y empareja voces lejanas/cercanas antes de transcribir</small>
+            </span>
+          </label>
+          <label class="check-row">
+            <input id="enable-diarization" type="checkbox" checked />
+            <span>
+              <strong>Identificar locutores (diarización local)</strong>
+              <small>Separación de voces con Pyannote + 3D-Speaker ONNX en CPU</small>
+            </span>
+          </label>
+          <label class="check-row" id="per-turn-row">
+            <input id="per-turn-mode" type="checkbox" checked />
+            <span>
+              <strong>Transcripción profunda turno por turno</strong>
+              <small>Normaliza cada voz por separado para no perder voces lejanas ni respuestas cortas</small>
+            </span>
+          </label>
+        </div>
+
+        <div id="diarization-opts" class="two-col">
+          <div class="field">
+            <label for="num-speakers">Cantidad de locutores</label>
+            <select id="num-speakers">
+              <option value="0">Automático</option>
+              <option value="2" selected>2 personas (recomendado en diálogos)</option>
+              <option value="3">3 personas</option>
+              <option value="4">4 personas</option>
+              <option value="5">5 personas</option>
+              <option value="6">6 personas</option>
+            </select>
+          </div>
+          <label class="check-row compact">
+            <input id="merge-speakers" type="checkbox" checked />
+            <span>Unir frases seguidas del mismo locutor</span>
+          </label>
+        </div>
+
+        <div class="section-title">4. Contexto y nombres (mejora mucho el resultado)</div>
+        <div class="field">
+          <label for="custom-terms">Nombres propios, marcas o modismos específicos</label>
+          <input id="custom-terms" type="text" placeholder="Ej. Facundo, Yape, Cochabamba, tereré, kape..." />
+        </div>
+        <div class="field">
+          <label for="custom-context">Contexto breve de la charla</label>
+          <input id="custom-context" type="text" placeholder="Ej. Audio de WhatsApp coordinando un viaje o compra" />
+        </div>
+
+        <details class="llm-box">
+          <summary>5. Corrección inteligente de lunfardo y comprensión (Opcional)</summary>
+          <div class="llm-body">
+            <div class="field">
+              <label for="llm-provider">Proveedor de post-procesamiento</label>
+              <select id="llm-provider">
+                <option value="none">Desactivado (100% offline + glosario local)</option>
+                <option value="gemini">Google Gemini API (gemini-helium)</option>
+                <option value="ollama">Ollama local (100% privado en tu PC)</option>
+                <option value="openai">OpenAI / API compatible (Groq, OpenRouter...)</option>
+              </select>
+            </div>
+            <div id="llm-key-field" class="field hidden">
+              <label for="llm-api-key">API Key (no se guarda en disco)</label>
+              <input id="llm-api-key" type="password" placeholder="Pega tu API Key aquí" autocomplete="off" />
+            </div>
+            <div id="llm-model-field" class="field hidden">
+              <label for="llm-model">Modelo LLM</label>
+              <input id="llm-model" type="text" placeholder="gemini-helium" />
+            </div>
+            <div id="llm-url-field" class="field hidden">
+              <label for="llm-base-url">URL base</label>
+              <input id="llm-base-url" type="text" placeholder="http://localhost:11434" />
+            </div>
+          </div>
+        </details>
+
+        <button id="submit-btn" type="submit" class="primary-btn">
+          Transcribir e identificar locutores
+        </button>
+      </form>
+    </section>
+
+    <!-- Panel derecho: progreso y resultados -->
+    <section class="card results-panel">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-icon">💬</div>
+        <h2>Listo para transcribir</h2>
+        <p>
+          Sube una nota de voz de WhatsApp o una grabación. El sistema limpiará el audio,
+          aplicará un modelo Whisper optimizado para Latinoamérica, separará las voces palabra por palabra
+          y resaltará modismos de <strong>Argentina, Bolivia, Perú y Paraguay</strong>.
+        </p>
+        <div class="tips-box">
+          <strong>Consejo rápido:</strong> Si sabes que hablan exactamente 2 personas, deja seleccionado
+          <em>"2 personas"</em> en cantidad de locutores; evita casi todos los errores de mezcla de voces.
+        </div>
+      </div>
+
+      <div id="progress-panel" class="progress-panel hidden">
+        <div class="progress-header">
+          <strong id="progress-title">Procesando audio...</strong>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+        </div>
+        <p id="progress-message" class="progress-message">Iniciando...</p>
+        <p class="progress-hint">
+          La primera ejecución descarga el modelo LatAm (~800 MB) y los modelos ONNX de locutores (~45 MB).
+          Luego quedará guardado en tu PC y funcionará 100% offline.
+        </p>
+      </div>
+
+      <div id="error-box" class="error-box hidden"></div>
+
+      <div id="result-container" class="result-container hidden">
+        <div class="result-header">
+          <div>
+            <h2 id="res-filename">Transcripción</h2>
+            <div id="res-meta" class="meta-line"></div>
+          </div>
+          <div class="export-group">
+            <button type="button" class="btn-ghost" id="copy-btn">Copiar texto</button>
+            <button type="button" class="btn-ghost" data-export="txt">TXT</button>
+            <button type="button" class="btn-ghost" data-export="srt">SRT</button>
+            <button type="button" class="btn-ghost" data-export="vtt">VTT</button>
+            <button type="button" class="btn-ghost" data-export="json">JSON</button>
+          </div>
+        </div>
+
+        <div id="warnings-box" class="warnings-box hidden"></div>
+
+        <!-- Reproductor sincronizado -->
+        <div class="player-bar">
+          <audio id="audio-player" controls></audio>
+          <span class="player-hint">Haz clic en cualquier marca de tiempo para escuchar ese fragmento</span>
+        </div>
+
+        <!-- Renombrar locutores -->
+        <div id="speaker-bar" class="speaker-bar hidden">
+          <span class="speaker-bar-label">Renombrar locutores:</span>
+          <div id="speaker-inputs" class="speaker-inputs"></div>
+          <button type="button" id="apply-speakers-btn" class="btn-small">Aplicar</button>
+        </div>
+
+        <!-- Pestañas -->
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="transcript">Transcripción</button>
+          <button type="button" class="tab" data-tab="comprehension">Comprensión y Glosario</button>
+          <button type="button" class="tab" data-tab="compare">Crudo vs. Corregido</button>
+        </div>
+
+        <div id="tab-transcript" class="tab-content active">
+          <div id="transcript-list" class="transcript-list"></div>
+        </div>
+
+        <div id="tab-comprehension" class="tab-content">
+          <div id="summary-card" class="info-block hidden">
+            <h3>Resumen de la conversación</h3>
+            <p id="summary-text"></p>
+          </div>
+          <div id="neutral-card" class="info-block hidden">
+            <h3>Versión en español estándar (comprensión)</h3>
+            <pre id="neutral-text" class="neutral-pre"></pre>
+          </div>
+          <div class="info-block">
+            <div class="block-header">
+              <h3>Modismos, lunfardo y regionalismos detectados</h3>
+              <button type="button" id="reprocess-llm-btn" class="btn-small hidden">
+                Analizar ahora con LLM configurado
+              </button>
+            </div>
+            <div id="slang-list" class="slang-grid"></div>
+          </div>
+        </div>
+
+        <div id="tab-compare" class="tab-content">
+          <div id="corrections-block" class="info-block hidden">
+            <h3>Correcciones dialectales / fonéticas aplicadas</h3>
+            <div id="corrections-list" class="corrections-list"></div>
+          </div>
+          <div class="info-block">
+            <h3>Transcripción cruda (salida directa de Whisper)</h3>
+            <div id="raw-list" class="transcript-list compact-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de comprobación manual de actualizaciones en GitHub -->
+  <div id="update-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Actualizaciones (GitHub Releases)</h3>
+          <p class="subtitle">Comprobación manual · tus modelos descargados no se borran al actualizar</p>
+        </div>
+        <button id="close-update-btn" type="button" class="btn-ghost">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="update-version-row">
+          <span>Versión instalada:</span>
+          <strong id="upd-current-ver">v1.1.0</strong>
+        </div>
+
+        <div class="field">
+          <label for="upd-repo-input">Repositorio de GitHub (<code>usuario/repositorio</code>)</label>
+          <div class="repo-row">
+            <input id="upd-repo-input" type="text" placeholder="ej. tu-usuario/transcriptor-conosur" />
+            <button id="upd-check-btn" type="button" class="btn-accent">Comprobar ahora</button>
+          </div>
+        </div>
+
+        <div id="upd-status-box" class="upd-status-box hidden"></div>
+
+        <div id="upd-release-card" class="upd-release-card hidden">
+          <div class="upd-release-head">
+            <strong id="upd-release-title">Nueva versión</strong>
+            <span id="upd-release-size" class="pill"></span>
+          </div>
+          <pre id="upd-release-notes" class="upd-notes"></pre>
+          <div id="upd-download-progress" class="hidden">
+            <div class="progress-track">
+              <div id="upd-progress-bar" class="progress-bar" style="width: 0%"></div>
+            </div>
+            <p id="upd-progress-msg" class="progress-message"></p>
+          </div>
+          <div class="upd-actions">
+            <button id="upd-install-btn" type="button" class="btn-accent">Descargar e instalar actualización</button>
+            <a id="upd-release-link" class="btn-ghost" target="_blank" rel="noopener">Ver en GitHub</a>
+          </div>
+        </div>
+
+        <div id="upd-local-row" class="upd-local-row hidden">
+          <span class="progress-hint">¿Tienes un instalador <code>Setup.exe</code> descargado en tu PC?</span>
+          <button id="upd-local-btn" type="button" class="btn-small">Instalar desde archivo .exe</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

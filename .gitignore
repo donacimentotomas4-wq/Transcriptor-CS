@@ -1,0 +1,23 @@
+# Entorno virtual y cachés de Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Compilaciones e instaladores (los .exe se suben a GitHub Releases, no al código)
+build/
+dist/
+release/
+
+# Modelos descargados y audios privados del usuario
+models/
+workspace_jobs/
+logs/
+updates/
+settings.json
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
